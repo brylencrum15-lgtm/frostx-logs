@@ -1,6 +1,7 @@
 
 import os
 import requests
+from datetime import datetime, timezone
 from flask import Flask, request, jsonify
 
 app = Flask(__name__)
@@ -9,31 +10,40 @@ app = Flask(__name__)
 def log():
     data = request.get_json(silent=True) or {}
 
-    code = str(data.get("code", "Unknown"))[:100]
-    player = str(data.get("player", "Unknown"))[:50]
-    brainrot = str(data.get("brainrot", "Unknown"))[:100]
-    image = str(data.get("image", ""))[:500]
+    def field(name, limit=100):
+        return str(data.get(name) or "n/a")[:limit]
 
     webhook = os.environ.get("DISCORD_WEBHOOK")
     if not webhook:
         return jsonify({"error": "Webhook not configured"}), 500
 
     embed = {
-        "title": "💙 FROST.X | REDEEMER LOG",
+        "title": "Brainrot Spawned!",
+        "description": "A brainrot was detected in-game.",
+        "color": 5763719,
         "fields": [
-            {"name": "CODE", "value": code},
-            {"name": "PLAYER", "value": player},
-            {"name": "🧠 BRAINROT", "value": brainrot}
+            {"name": "Brainrot", "value": field("brainrot")},
+            {"name": "Rarity", "value": field("rarity")},
+            {"name": "Code Redeemed", "value": field("code")},
+            {"name": "Roblox User", "value": field("player")},
+            {"name": "User ID", "value": field("user_id")},
+            {"name": "Redeemed In", "value": field("redeemed_in")},
+            {"name": "Ping", "value": field("ping")}
         ],
-        "color": 3447003
+        "footer": {"text": "FROST.X Redeemer Logs"},
+        "timestamp": datetime.now(timezone.utc).isoformat()
     }
 
+    image = field("image", 500)
     if image.startswith(("https://", "http://")):
-        embed["image"] = {"url": image}
+        embed["thumbnail"] = {"url": image}
 
     response = requests.post(
         webhook,
-        json={"embeds": [embed]},
+        json={
+            "embeds": [embed],
+            "allowed_mentions": {"parse": []}
+        },
         timeout=10
     )
 
@@ -41,4 +51,3 @@ def log():
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=int(os.environ.get("PORT", 10000)))
-
